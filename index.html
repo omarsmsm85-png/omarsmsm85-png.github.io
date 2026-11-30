@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>قايمة البيت</title>
+<meta name="description" content="Shared family shopping list">
+<style>
+:root{--g:#2e8b57;--gl:#e8f5ec;--gd:#1f6b41;--t:#1b2b22}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;font-size:20px;background:#fff;color:var(--t)}
+header{background:var(--g);color:#fff;padding:16px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+h1{margin:0;font-size:26px}
+button{font:inherit;border:0;border-radius:12px;padding:12px 16px;cursor:pointer}
+.p{background:var(--g);color:#fff}.s{background:var(--gl);color:var(--gd)}
+header .s{padding:8px 12px;font-size:16px}
+main{max-width:640px;margin:0 auto;padding:16px}
+form{display:grid;grid-template-columns:1fr 90px;gap:8px;background:var(--gl);padding:12px;border-radius:16px}
+input,select{font:inherit;padding:12px;border:2px solid #c5e3cf;border-radius:12px;background:#fff;width:100%}
+form select,form button{grid-column:span 1}
+#name{grid-column:1/-1}
+h2{color:var(--gd);font-size:20px;margin:20px 0 6px;border-bottom:2px solid var(--gl)}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;align-items:center;gap:10px;padding:12px 6px;border-bottom:1px solid #eef3ef}
+li input{width:26px;height:26px;accent-color:var(--g)}
+li span{flex:1}li.d span{text-decoration:line-through;color:#8a9a90}
+li .x{background:none;color:#b3402f;padding:4px 10px;font-size:22px}
+.bar{display:flex;gap:8px;margin-top:20px}.bar button{flex:1}
+.empty{text-align:center;color:#6b7c72;padding:30px}
+#how{display:none;background:var(--gl);padding:16px;border-radius:16px;line-height:1.8}
+</style>
+</head>
+<body>
+<header><h1 id="title"></h1><div><button class="s" id="hb"></button> <button class="s" id="lb"></button></div></header>
+<main>
+<div id="how"></div>
+<div id="app">
+<form id="f">
+<input id="name" required maxlength="60">
+<input id="qty" type="number" min="1" value="1" aria-label="qty">
+<select id="cat"></select>
+<button class="p" id="add" style="grid-column:1/-1"></button>
+</form>
+<div id="list"></div>
+<div class="bar"><button class="s" id="clr"></button></div>
+</div>
+</main>
+<script>
+const T={ar:{title:"قايمة البيت",name:"اسم الغرض",add:"إضافة",clear:"مسح اللي اتشرى",how:"كيف تعمل؟",back:"رجوع",empty:"القائمة فاضية",lang:"English",
+cats:{food:"أكل",cleaning:"تنظيف",kids:"أطفال",other:"أخرى"},
+help:"١) اكتب اسم الغرض والكمية واختر القسم ثم اضغط إضافة.<br>٢) علّم الغرض عند شرائه.<br>٣) احذف أي غرض بعلامة ×.<br>٤) اضغط «مسح اللي اتشرى» لتنظيف القائمة.<br>القائمة محفوظة على جهازك فقط. لا إعلانات ولا دفع ولا بيانات شخصية."},
+en:{title:"Home List",name:"Item name",add:"Add",clear:"Clear bought",how:"How it works",back:"Back",empty:"Your list is empty",lang:"عربي",
+cats:{food:"Food",cleaning:"Cleaning",kids:"Kids",other:"Other"},
+help:"1) Type an item, quantity and category, then tap Add.<br>2) Tick items when bought.<br>3) Delete an item with ×.<br>4) Tap 'Clear bought' to tidy up.<br>The list is saved on your device only. No ads, no payments, no personal data."}};
+let lang=localStorage.getItem("hl_lang")||"ar",items=JSON.parse(localStorage.getItem("hl_items")||"[]"),showHow=false;
+const $=i=>document.getElementById(i);
+function save(){localStorage.setItem("hl_items",JSON.stringify(items))}
+function render(){const t=T[lang];
+document.documentElement.lang=lang;document.documentElement.dir=lang=="ar"?"rtl":"ltr";
+$("title").textContent=t.title;document.title=t.title;$("name").placeholder=t.name;$("add").textContent=t.add;$("clr").textContent=t.clear;
+$("lb").textContent=t.lang;$("hb").textContent=showHow?t.back:t.how;$("how").innerHTML=t.help;
+$("how").style.display=showHow?"block":"none";$("app").style.display=showHow?"none":"block";
+const sel=$("cat"),cur=sel.value||"food";sel.innerHTML="";
+for(const k in t.cats){const o=document.createElement("option");o.value=k;o.textContent=t.cats[k];sel.appendChild(o)}sel.value=cur;
+const L=$("list");L.innerHTML="";
+if(!items.length){L.innerHTML='<div class="empty"></div>';L.firstChild.textContent=t.empty}
+for(const k in t.cats){const g=items.filter(i=>i.c==k);if(!g.length)continue;
+const h=document.createElement("h2");h.textContent=t.cats[k];L.appendChild(h);
+const ul=document.createElement("ul");
+for(const i of g){const li=document.createElement("li");if(i.d)li.className="d";
+const cb=document.createElement("input");cb.type="checkbox";cb.checked=i.d;cb.onchange=()=>{i.d=cb.checked;save();render()};
+const sp=document.createElement("span");sp.textContent=i.n+" × "+i.q;
+const x=document.createElement("button");x.className="x";x.textContent="×";x.setAttribute("aria-label","delete");x.onclick=()=>{items=items.filter(z=>z!==i);save();render()};
+li.append(cb,sp,x);ul.appendChild(li)}
+L.appendChild(ul)}}
+$("f").onsubmit=e=>{e.preventDefault();const n=$("name").value.trim();if(!n)return;
+items.push({n,q:Math.max(1,parseInt($("qty").value)||1),c:$("cat").value,d:false});save();$("name").value="";$("qty").value=1;render()};
+$("clr").onclick=()=>{items=items.filter(i=>!i.d);save();render()};
+$("lb").onclick=()=>{lang=lang=="ar"?"en":"ar";localStorage.setItem("hl_lang",lang);render()};
+$("hb").onclick=()=>{showHow=!showHow;render()};
+render();
+</script>
+</body>
+</html>
