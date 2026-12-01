@@ -52,16 +52,16 @@ li .x{background:none;color:#b3402f;padding:4px 10px;font-size:22px}
 <script>
 const T={ar:{title:"قايمة البيت",name:"اسم الغرض",add:"إضافة",clear:"مسح اللي اتشرى",how:"كيف تعمل؟",back:"رجوع",empty:"القائمة فاضية",lang:"English",
 cats:{food:"أكل",cleaning:"تنظيف",kids:"أطفال",other:"أخرى"},
-piLogin:"تسجيل الدخول بـ Pi",piHello:"أهلاً بك",piFail:"تعذر تسجيل الدخول. تأكدي أنك داخل متصفح Pi (Pi Browser) ثم حاولي مرة أخرى.",
+piLogin:"تسجيل الدخول بـ Pi",piHello:"أهلاً بك",piWait:"جاري تسجيل الدخول… (تسجيل الدخول يعمل فقط داخل متصفح Pi)",piFail:"تعذر تسجيل الدخول. تأكدي أنك داخل متصفح Pi (Pi Browser) ثم حاولي مرة أخرى.",
 help:"١) اكتب اسم الغرض والكمية واختر القسم ثم اضغط إضافة.<br>٢) علّم الغرض عند شرائه.<br>٣) احذف أي غرض بعلامة ×.<br>٤) اضغط «مسح اللي اتشرى» لتنظيف القائمة.<br>القائمة محفوظة على جهازك فقط. لا إعلانات ولا دفع ولا بيانات شخصية."},
 en:{title:"Home List",name:"Item name",add:"Add",clear:"Clear bought",how:"How it works",back:"Back",empty:"Your list is empty",lang:"عربي",
 cats:{food:"Food",cleaning:"Cleaning",kids:"Kids",other:"Other"},
-piLogin:"Sign in with Pi",piHello:"Welcome",piFail:"Sign-in failed. Make sure you are inside the Pi Browser, then try again.",
+piLogin:"Sign in with Pi",piHello:"Welcome",piWait:"Signing in… (sign-in works only inside the Pi Browser)",piFail:"Sign-in failed. Make sure you are inside the Pi Browser, then try again.",
 help:"1) Type an item, quantity and category, then tap Add.<br>2) Tick items when bought.<br>3) Delete an item with ×.<br>4) Tap 'Clear bought' to tidy up.<br>The list is saved on your device only. No ads, no payments, no personal data."}};
 let lang=localStorage.getItem("hl_lang")||"ar",items=JSON.parse(localStorage.getItem("hl_items")||"[]"),showHow=false;
 let piReady=false,piUser=localStorage.getItem("hl_piuser")||"",toastT=null;
 const $=i=>document.getElementById(i);
-function toast(m){const e=$("toast");e.textContent=m;e.style.display="block";clearTimeout(toastT);toastT=setTimeout(()=>e.style.display="none",6000)}
+function toast(m,ms){const e=$("toast");e.textContent=m;e.style.display="block";clearTimeout(toastT);toastT=setTimeout(()=>e.style.display="none",ms||6000)}
 function save(){localStorage.setItem("hl_items",JSON.stringify(items))}
 function renderPi(){const t=T[lang],b=$("pb");
 if(piUser){b.textContent="👤 "+piUser;b.disabled=true}else{b.textContent=t.piLogin;b.disabled=false}}
@@ -89,7 +89,8 @@ if(!window.Pi||typeof window.Pi.init!=="function")return;
 try{await Promise.race([window.Pi.init({version:"2.0",sandbox:false}),new Promise((_,rj)=>setTimeout(()=>rj(new Error("init-timeout")),5000))]);piReady=true}catch(e){piReady=false}}
 async function piLogin(){const t=T[lang];
 if(!piReady||!window.Pi||typeof window.Pi.authenticate!=="function"){toast(t.piFail);return}
-try{const auth=await Promise.race([window.Pi.authenticate(["username"],()=>{}),new Promise((_,rj)=>setTimeout(()=>rj(new Error("auth-timeout")),120000))]);
+toast(t.piWait,22000);
+try{const auth=await Promise.race([window.Pi.authenticate(["username"],()=>{}),new Promise((_,rj)=>setTimeout(()=>rj(new Error("auth-timeout")),20000))]);
 const u=auth&&auth.user&&auth.user.username?auth.user.username:"";
 if(u){piUser=u;localStorage.setItem("hl_piuser",u);renderPi();toast(t.piHello+" "+u)}else{toast(t.piFail)}
 }catch(e){toast(t.piFail)}}
