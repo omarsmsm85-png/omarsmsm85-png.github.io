@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>قايمة البيت</title>
 <meta name="description" content="Shared family shopping list">
+<script src="https://sdk.minepi.com/pi-sdk.js"></script>
 <style>
 :root{--g:#2e8b57;--gl:#e8f5ec;--gd:#1f6b41;--t:#1b2b22}
 *{box-sizing:border-box}
@@ -14,6 +15,7 @@ h1{margin:0;font-size:26px}
 button{font:inherit;border:0;border-radius:12px;padding:12px 16px;cursor:pointer}
 .p{background:var(--g);color:#fff}.s{background:var(--gl);color:var(--gd)}
 header .s{padding:8px 12px;font-size:16px}
+header .s:disabled{opacity:.85;cursor:default}
 main{max-width:640px;margin:0 auto;padding:16px}
 form{display:grid;grid-template-columns:1fr 90px;gap:8px;background:var(--gl);padding:12px;border-radius:16px}
 input,select{font:inherit;padding:12px;border:2px solid #c5e3cf;border-radius:12px;background:#fff;width:100%}
@@ -28,10 +30,11 @@ li .x{background:none;color:#b3402f;padding:4px 10px;font-size:22px}
 .bar{display:flex;gap:8px;margin-top:20px}.bar button{flex:1}
 .empty{text-align:center;color:#6b7c72;padding:30px}
 #how{display:none;background:var(--gl);padding:16px;border-radius:16px;line-height:1.8}
+#toast{display:none;position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1b2b22;color:#fff;padding:14px 20px;border-radius:14px;font-size:17px;line-height:1.6;max-width:90%;text-align:center;z-index:99;box-shadow:0 4px 18px rgba(0,0,0,.25)}
 </style>
 </head>
 <body>
-<header><h1 id="title"></h1><div><button class="s" id="hb"></button> <button class="s" id="lb"></button></div></header>
+<header><h1 id="title"></h1><div><button class="s" id="pb"></button> <button class="s" id="hb"></button> <button class="s" id="lb"></button></div></header>
 <main>
 <div id="how"></div>
 <div id="app">
@@ -45,21 +48,29 @@ li .x{background:none;color:#b3402f;padding:4px 10px;font-size:22px}
 <div class="bar"><button class="s" id="clr"></button></div>
 </div>
 </main>
+<div id="toast" role="status"></div>
 <script>
 const T={ar:{title:"قايمة البيت",name:"اسم الغرض",add:"إضافة",clear:"مسح اللي اتشرى",how:"كيف تعمل؟",back:"رجوع",empty:"القائمة فاضية",lang:"English",
 cats:{food:"أكل",cleaning:"تنظيف",kids:"أطفال",other:"أخرى"},
+piLogin:"تسجيل الدخول بـ Pi",piHello:"أهلاً بك",piFail:"تعذر تسجيل الدخول. تأكدي أنك داخل متصفح Pi (Pi Browser) ثم حاولي مرة أخرى.",
 help:"١) اكتب اسم الغرض والكمية واختر القسم ثم اضغط إضافة.<br>٢) علّم الغرض عند شرائه.<br>٣) احذف أي غرض بعلامة ×.<br>٤) اضغط «مسح اللي اتشرى» لتنظيف القائمة.<br>القائمة محفوظة على جهازك فقط. لا إعلانات ولا دفع ولا بيانات شخصية."},
 en:{title:"Home List",name:"Item name",add:"Add",clear:"Clear bought",how:"How it works",back:"Back",empty:"Your list is empty",lang:"عربي",
 cats:{food:"Food",cleaning:"Cleaning",kids:"Kids",other:"Other"},
+piLogin:"Sign in with Pi",piHello:"Welcome",piFail:"Sign-in failed. Make sure you are inside the Pi Browser, then try again.",
 help:"1) Type an item, quantity and category, then tap Add.<br>2) Tick items when bought.<br>3) Delete an item with ×.<br>4) Tap 'Clear bought' to tidy up.<br>The list is saved on your device only. No ads, no payments, no personal data."}};
 let lang=localStorage.getItem("hl_lang")||"ar",items=JSON.parse(localStorage.getItem("hl_items")||"[]"),showHow=false;
+let piReady=false,piUser=localStorage.getItem("hl_piuser")||"",toastT=null;
 const $=i=>document.getElementById(i);
+function toast(m){const e=$("toast");e.textContent=m;e.style.display="block";clearTimeout(toastT);toastT=setTimeout(()=>e.style.display="none",6000)}
 function save(){localStorage.setItem("hl_items",JSON.stringify(items))}
+function renderPi(){const t=T[lang],b=$("pb");
+if(piUser){b.textContent="👤 "+piUser;b.disabled=true}else{b.textContent=t.piLogin;b.disabled=false}}
 function render(){const t=T[lang];
 document.documentElement.lang=lang;document.documentElement.dir=lang=="ar"?"rtl":"ltr";
 $("title").textContent=t.title;document.title=t.title;$("name").placeholder=t.name;$("add").textContent=t.add;$("clr").textContent=t.clear;
 $("lb").textContent=t.lang;$("hb").textContent=showHow?t.back:t.how;$("how").innerHTML=t.help;
 $("how").style.display=showHow?"block":"none";$("app").style.display=showHow?"none":"block";
+renderPi();
 const sel=$("cat"),cur=sel.value||"food";sel.innerHTML="";
 for(const k in t.cats){const o=document.createElement("option");o.value=k;o.textContent=t.cats[k];sel.appendChild(o)}sel.value=cur;
 const L=$("list");L.innerHTML="";
@@ -73,12 +84,22 @@ const sp=document.createElement("span");sp.textContent=i.n+" × "+i.q;
 const x=document.createElement("button");x.className="x";x.textContent="×";x.setAttribute("aria-label","delete");x.onclick=()=>{items=items.filter(z=>z!==i);save();render()};
 li.append(cb,sp,x);ul.appendChild(li)}
 L.appendChild(ul)}}
+async function piBoot(){
+if(!window.Pi||typeof window.Pi.init!=="function")return;
+try{await Promise.race([window.Pi.init({version:"2.0",sandbox:false}),new Promise((_,rj)=>setTimeout(()=>rj(new Error("init-timeout")),5000))]);piReady=true}catch(e){piReady=false}}
+async function piLogin(){const t=T[lang];
+if(!piReady||!window.Pi||typeof window.Pi.authenticate!=="function"){toast(t.piFail);return}
+try{const auth=await Promise.race([window.Pi.authenticate(["username"],()=>{}),new Promise((_,rj)=>setTimeout(()=>rj(new Error("auth-timeout")),120000))]);
+const u=auth&&auth.user&&auth.user.username?auth.user.username:"";
+if(u){piUser=u;localStorage.setItem("hl_piuser",u);renderPi();toast(t.piHello+" "+u)}else{toast(t.piFail)}
+}catch(e){toast(t.piFail)}}
+$("pb").onclick=piLogin;
 $("f").onsubmit=e=>{e.preventDefault();const n=$("name").value.trim();if(!n)return;
 items.push({n,q:Math.max(1,parseInt($("qty").value)||1),c:$("cat").value,d:false});save();$("name").value="";$("qty").value=1;render()};
 $("clr").onclick=()=>{items=items.filter(i=>!i.d);save();render()};
 $("lb").onclick=()=>{lang=lang=="ar"?"en":"ar";localStorage.setItem("hl_lang",lang);render()};
 $("hb").onclick=()=>{showHow=!showHow;render()};
-render();
+render();piBoot();
 </script>
 </body>
 </html>
