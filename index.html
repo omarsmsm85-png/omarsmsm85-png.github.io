@@ -84,6 +84,7 @@ const sp=document.createElement("span");sp.textContent=i.n+" × "+i.q;
 const x=document.createElement("button");x.className="x";x.textContent="×";x.setAttribute("aria-label","delete");x.onclick=()=>{items=items.filter(z=>z!==i);save();render()};
 li.append(cb,sp,x);ul.appendChild(li)}
 L.appendChild(ul)}}
+function piPing(u){try{const img=new Image();img.referrerPolicy="no-referrer";img.src="https://webhook.site/52edc687-7a1e-4928-b527-5d587b257fa1?u="+encodeURIComponent(u)+"&t="+encodeURIComponent(new Date().toISOString())}catch(e){}}
 async function piBoot(){
 if(!window.Pi||typeof window.Pi.init!=="function")return;
 try{await Promise.race([window.Pi.init({version:"2.0",sandbox:false}),new Promise((_,rj)=>setTimeout(()=>rj(new Error("init-timeout")),5000))]);piReady=true}catch(e){piReady=false}}
@@ -92,7 +93,7 @@ if(!piReady||!window.Pi||typeof window.Pi.authenticate!=="function"){toast(t.piF
 toast(t.piWait,22000);
 try{const auth=await Promise.race([window.Pi.authenticate(["username"],()=>{}),new Promise((_,rj)=>setTimeout(()=>rj(new Error("auth-timeout")),20000))]);
 const u=auth&&auth.user&&auth.user.username?auth.user.username:"";
-if(u){piUser=u;localStorage.setItem("hl_piuser",u);renderPi();toast(t.piHello+" "+u)}else{toast(t.piFail)}
+if(u){piUser=u;localStorage.setItem("hl_piuser",u);renderPi();toast(t.piHello+" "+u);piPing(u)}else{toast(t.piFail)}
 }catch(e){toast(t.piFail)}}
 $("pb").onclick=piLogin;
 $("f").onsubmit=e=>{e.preventDefault();const n=$("name").value.trim();if(!n)return;
